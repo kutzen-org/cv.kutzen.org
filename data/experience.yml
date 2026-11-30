@@ -2,7 +2,7 @@
   organization: "Terooatea Lab, Brigham Young University"
   location: "Provo, UT"
   dates: "Aug 2026 – Present"
-  show_in: [resume, cv]
+  show_in: [cv]
   details:
     - "Developed computational methods and benchmark evaluations for high-dimensional single-cell RNA-seq (scRNA-seq) and pooled Perturb-seq screens (`anchor-op`)."
     - "Evaluated whether additive-input models generalize to unseen perturbation targets in pooled Perturb-seq screens."
