@@ -40,6 +40,7 @@ quarto check
 │   ├── publications.yml
 │   └── skills.yml 
 ├── README.md                   # Project documentation
+├── worker/                     # Cloudflare Worker serving cv.kutzen.org from R2
 └── output/                     # Rendered PDFs
     ├── Dalton_Kutzen-Resume.pdf
     └── Dalton_Kutzen-CV.pdf
@@ -227,3 +228,32 @@ output/Dalton_Kutzen-CV.pdf
 ```
 
 The output directory is configured under `project.output-dir` in `_quarto.yml`.
+
+## Publishing (`cv.kutzen.org`)
+
+Pushes to `main` (touching `data/**`, `*.qmd`, `*.typ`, `_quarto.yml`, or `worker/**`) and manual `workflow_dispatch` runs render both PDFs and publish them to Cloudflare R2 (`papertrail-snapshots`), served at `https://cv.kutzen.org` by the Worker in `worker/`.
+
+### Endpoints
+
+- `https://cv.kutzen.org/` — Live CV (`latest/cv.pdf`, `max-age=300`)
+- `https://cv.kutzen.org/resume` — Live Resume (`latest/resume.pdf`, `max-age=300`)
+- `https://cv.kutzen.org/history` — Monospace HTML index of all snapshots (`?format=json` for JSON, `max-age=60`)
+- `https://cv.kutzen.org/<slug>` — Immutable snapshot PDF (`snapshots/<slug>.pdf`, `max-age=31536000, immutable`; `.pdf` suffix optional)
+
+When triggering the workflow manually via **Actions → Publish CV and resume to cv.kutzen.org → Run workflow**, you can provide an optional `snapshot_title` prefix (e.g. `acme-corp`) to generate `<safe_title>-cv_<yy-mm-dd_HHMM>` and `<safe_title>-resume_<yy-mm-dd_HHMM>` alongside the live aliases.
+
+### One-Time R2 & Worker Setup
+
+1. Create the R2 bucket and deploy the Worker:
+
+   ```bash
+   cd worker
+   npm install
+   npx wrangler@4 r2 bucket create papertrail-snapshots
+   npm run typecheck
+   npm run deploy
+   ```
+
+2. In GitHub repository **Settings → Secrets and variables → Actions**, add:
+   - `CLOUDFLARE_API_TOKEN` (with **Workers Scripts: Edit**, **Workers Routes: Edit**, and **Workers R2 Storage: Edit** permissions)
+   - `CLOUDFLARE_ACCOUNT_ID`

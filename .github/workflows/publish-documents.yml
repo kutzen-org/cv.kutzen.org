@@ -1,10 +1,22 @@
-name: Publish CV and resume to website
+name: Publish CV and resume to cv.kutzen.org
 
 on:
   push:
     branches:
       - main
+    paths:
+      - "data/**"
+      - "*.qmd"
+      - "*.typ"
+      - "_quarto.yml"
+      - "worker/**"
   workflow_dispatch:
+    inputs:
+      snapshot_title:
+        description: "Optional snapshot title prefix (sanitized to [a-zA-Z0-9._-]+)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -19,10 +31,10 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: Check out papertrail
+      - name: Check out repository
         uses: actions/checkout@v6
         with:
-          path: papertrail
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Quarto
@@ -32,53 +44,87 @@ jobs:
         run: quarto install tinytex
 
       - name: Render CV and resume
-        working-directory: papertrail
         run: |
-          quarto render 
+          quarto render
 
           test -s output/Dalton_Kutzen-CV.pdf
           test -s output/Dalton_Kutzen-Resume.pdf
 
-      - name: Check out website
-        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          repository: DKutzen22/kutzen.org
-          ref: main
-          token: ${{ secrets.WEBSITE_REPO_TOKEN }}
-          path: website
+          node-version: "22"
 
-      - name: Copy PDFs
-        run: |
-          mkdir -p website/assets/docs
-
-          cp papertrail/output/Dalton_Kutzen-CV.pdf \
-            website/assets/docs/Dalton_Kutzen-CV.pdf
-
-          cp papertrail/output/Dalton_Kutzen-Resume.pdf \
-            website/assets/docs/Dalton_Kutzen-Resume.pdf
-
-      - name: Commit and push updated PDFs
-        working-directory: website
+      - name: Upload PDFs to Cloudflare R2
         env:
-          SOURCE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RAW_TITLE: ${{ inputs.snapshot_title }}
         run: |
           set -euo pipefail
 
-          git config user.name "github-actions[bot]"
-          git config user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
+          STAMP="$(TZ='America/Denver' date +%y-%m-%d_%H%M)"
+          SAFE_TITLE="$(printf '%s' "${RAW_TITLE}" | sed -E 's/[^a-zA-Z0-9._-]+/-/g; s/^[._-]+//; s/[._-]+$//')"
 
-          git add -- \
-            assets/docs/Dalton_Kutzen-CV.pdf \
-            assets/docs/Dalton_Kutzen-Resume.pdf
-
-          if git diff --cached --quiet; then
-            echo "PDFs are unchanged."
-            exit 0
+          if [ -n "${SAFE_TITLE}" ]; then
+            CV_SLUG="${SAFE_TITLE}-cv_${STAMP}"
+            RESUME_SLUG="${SAFE_TITLE}-resume_${STAMP}"
+          else
+            CV_SLUG="cv_${STAMP}"
+            RESUME_SLUG="resume_${STAMP}"
           fi
 
-          git commit \
-            -m "Update CV and resume from papertrail" \
-            -m "Source commit: ${SOURCE_SHA}"
+          npx --yes wrangler@4 r2 object put "papertrail-snapshots/snapshots/${CV_SLUG}.pdf" \
+            --file=output/Dalton_Kutzen-CV.pdf \
+            --content-type=application/pdf \
+            --remote
 
-          git push origin HEAD:main
+          npx --yes wrangler@4 r2 object put "papertrail-snapshots/snapshots/${RESUME_SLUG}.pdf" \
+            --file=output/Dalton_Kutzen-Resume.pdf \
+            --content-type=application/pdf \
+            --remote
+
+          npx --yes wrangler@4 r2 object put "papertrail-snapshots/latest/cv.pdf" \
+            --file=output/Dalton_Kutzen-CV.pdf \
+            --content-type=application/pdf \
+            --remote
+
+          npx --yes wrangler@4 r2 object put "papertrail-snapshots/latest/resume.pdf" \
+            --file=output/Dalton_Kutzen-Resume.pdf \
+            --content-type=application/pdf \
+            --remote
+
+          {
+            echo "### Published PDFs"
+            echo ""
+            echo "- **Live CV:** https://cv.kutzen.org/"
+            echo "- **Live Resume:** https://cv.kutzen.org/resume"
+            echo "- **CV Snapshot:** https://cv.kutzen.org/${CV_SLUG}"
+            echo "- **Resume Snapshot:** https://cv.kutzen.org/${RESUME_SLUG}"
+            echo "- **History:** https://cv.kutzen.org/history"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check for Worker changes
+        id: worker_changes
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          BEFORE="${{ github.event.before }}"
+          if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "${BEFORE}" "${{ github.sha }}" -- worker/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy Worker
+        if: github.event_name == 'push' && steps.worker_changes.outputs.changed == 'true'
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm ci
+          npm run typecheck
+          npx --yes wrangler@4 deploy
