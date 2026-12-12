@@ -32,13 +32,13 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
+        uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2
 
       - name: Install TinyTeX
         run: quarto install tinytex
@@ -51,9 +51,13 @@ jobs:
           test -s output/Dalton_Kutzen-Resume.pdf
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
+
+      - name: Install Worker dependencies
+        working-directory: worker
+        run: npm ci
 
       - name: Upload PDFs to Cloudflare R2
         env:
@@ -74,22 +78,22 @@ jobs:
             RESUME_SLUG="resume_${STAMP}"
           fi
 
-          npx --yes wrangler@4 r2 object put "papertrail-snapshots/snapshots/${CV_SLUG}.pdf" \
+          ./worker/node_modules/.bin/wrangler r2 object put "papertrail-snapshots/snapshots/${CV_SLUG}.pdf" \
             --file=output/Dalton_Kutzen-CV.pdf \
             --content-type=application/pdf \
             --remote
 
-          npx --yes wrangler@4 r2 object put "papertrail-snapshots/snapshots/${RESUME_SLUG}.pdf" \
+          ./worker/node_modules/.bin/wrangler r2 object put "papertrail-snapshots/snapshots/${RESUME_SLUG}.pdf" \
             --file=output/Dalton_Kutzen-Resume.pdf \
             --content-type=application/pdf \
             --remote
 
-          npx --yes wrangler@4 r2 object put "papertrail-snapshots/latest/cv.pdf" \
+          ./worker/node_modules/.bin/wrangler r2 object put "papertrail-snapshots/latest/cv.pdf" \
             --file=output/Dalton_Kutzen-CV.pdf \
             --content-type=application/pdf \
             --remote
 
-          npx --yes wrangler@4 r2 object put "papertrail-snapshots/latest/resume.pdf" \
+          ./worker/node_modules/.bin/wrangler r2 object put "papertrail-snapshots/latest/resume.pdf" \
             --file=output/Dalton_Kutzen-Resume.pdf \
             --content-type=application/pdf \
             --remote
@@ -125,6 +129,5 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npm ci
           npm run typecheck
-          npx --yes wrangler@4 deploy
+          ./node_modules/.bin/wrangler deploy

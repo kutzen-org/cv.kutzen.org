@@ -2,10 +2,17 @@ export interface Env {
   BUCKET: R2Bucket;
 }
 
-const SLUG_RE = /^[a-zA-Z0-9._-]+$/;
+const SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const LIVE_CACHE_CONTROL = 'public, max-age=300';
 const HISTORY_CACHE_CONTROL = 'public, max-age=60';
 const SNAPSHOT_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+function applySecurityHeaders(headers: Headers, csp: string): void {
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'no-referrer');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set('Content-Security-Policy', csp);
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -42,6 +49,10 @@ async function servePdf(
   headers.set('Cache-Control', cacheControl);
   headers.set('ETag', object.httpEtag);
   headers.set('Content-Length', String(object.size));
+  applySecurityHeaders(
+    headers,
+    "default-src 'none'; frame-ancestors https://www.kutzen.org https://kutzen.org"
+  );
 
   const body = isHead ? null : (object as R2ObjectBody).body;
   return new Response(body, { status: 200, headers });
@@ -86,7 +97,9 @@ async function handleHistory(url: URL, bucket: R2Bucket, isHead: boolean): Promi
     const headers = new Headers({
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': HISTORY_CACHE_CONTROL,
+      'X-Robots-Tag': 'noindex, nofollow',
     });
+    applySecurityHeaders(headers, "default-src 'none'; frame-ancestors 'none'");
     return new Response(isHead ? null : JSON.stringify(items, null, 2), { status: 200, headers });
   }
 
@@ -130,7 +143,9 @@ async function handleHistory(url: URL, bucket: R2Bucket, isHead: boolean): Promi
   const headers = new Headers({
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': HISTORY_CACHE_CONTROL,
+    'X-Robots-Tag': 'noindex, nofollow',
   });
+  applySecurityHeaders(headers, "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
   return new Response(isHead ? null : html, { status: 200, headers });
 }
 
@@ -155,6 +170,17 @@ export default {
       return servePdf(env.BUCKET, 'latest/resume.pdf', 'Dalton_Kutzen-Resume.pdf', LIVE_CACHE_CONTROL, isHead);
     }
 
+    if (pathname === '/robots.txt') {
+      return new Response(isHead ? null : 'User-agent: *\nDisallow: /history\n', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      });
+    }
+
     if (pathname === '/history') {
       return handleHistory(url, env.BUCKET, isHead);
     }
@@ -165,7 +191,7 @@ export default {
     }
 
     const slug = trimmed.replace(/\.pdf$/i, '');
-    if (!SLUG_RE.test(slug)) {
+    if (!SLUG_RE.test(slug) || slug.includes('..')) {
       return new Response('Not Found', { status: 404 });
     }
 
