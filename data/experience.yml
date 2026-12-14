@@ -23,8 +23,8 @@
   dates: "May 2026 – Present"
   show_in: [resume, cv]
   details:
-    - "Mentor student technicians in troubleshooting best practices and train new hires on Life Sciences IT infrastructure, tools, and clear user communication."
-    - "Drove internal automation, documentation, and reporting initiatives that reduced repetitive workflows and standardized support delivery college-wide."
+    - "Mentor student technicians in troubleshooting best practices and train new hires on Life Sciences IT infrastructure (AD/Entra ID, Intune, Jamf Pro, HaloITSM/ServiceNow) and clear user communication."
+    - "Led the migration of asset management from HaloITSM to Oomnitza, ran asset audits, and consolidated Intune, GPO, and Jamf Pro policies during our AD-to-Intune transition to reduce duplication and manual intervention."
 
 - title: "IT Service Desk Technician"
   organization: "College of Life Sciences, Brigham Young University"
@@ -32,4 +32,4 @@
   dates: "Aug 2025 – May 2026"
   show_in: [resume, cv]
   details:
-    - "Supported deployment, security, and maintenance of 1,000+ campus workstations and lab computers serving a community of 5,000+ users."
+    - "Supported deployment, patching (Automox, Action1), vulnerability remediation (CrowdStrike Falcon, Humio), encryption (BitLocker, FileVault), and network/endpoint maintenance across 1,000+ campus workstations (Windows/macOS) serving 5,000+ users."
