@@ -130,7 +130,7 @@ async function handleHistory(url: URL, bucket: R2Bucket, isHead: boolean): Promi
 </head>
 <body>
   <h1>cv.kutzen.org — Snapshot History</h1>
-  <p>Live aliases: <a href="/">/</a> (CV) · <a href="/resume">/resume</a> · <a href="/history?format=json">JSON</a></p>
+  <p>Live aliases: <a href="/">/</a>, <a href="/cv">/cv</a> (CV) · <a href="/resume">/resume</a> · <a href="/history?format=json">JSON</a></p>
   <table>
     <thead><tr><th>Snapshot</th><th>Uploaded (UTC)</th><th>Size</th></tr></thead>
     <tbody>
@@ -162,7 +162,7 @@ export default {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
-    if (pathname === '/') {
+    if (pathname === '/' || pathname === '/cv') {
       return servePdf(env.BUCKET, 'latest/cv.pdf', 'Dalton_Kutzen-CV.pdf', LIVE_CACHE_CONTROL, isHead);
     }
 
