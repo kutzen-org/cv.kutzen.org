@@ -1,8 +1,8 @@
-# Papertrail - Resume as Code
+# cv.kutzen.org
 
-A reproducible Resume and CV combo built with [Quarto](https://quarto.org/) and rendered to PDF with [Typst](https://typst.app/).
+An iteration of [Papertrail](https://github.com/dkutzen22/papertrail) — a reproducible Résumé and CV system built with [Quarto](https://quarto.org/) and [Typst](https://typst.app/) — extended with a GitHub Actions pipeline that renders and uploads updated PDFs to **Cloudflare R2** storage and a **Cloudflare Worker** (`worker/`) that serves the live CV/résumé, immutable versioned snapshots, and a [`/history`](https://cv.kutzen.org/history) index page.
 
-The resume content lives in `.yml` files in the `/data` directory, making it easy to maintain in Git, tailor for different applications, and regenerate without manually editing a PDF.
+The content lives in `.yml` files under `data/`, making it easy to maintain in Git, tailor for different applications, and publish automatically without manually editing a PDF.
 
 ## Requirements
 
